@@ -37,7 +37,7 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
     setIsScanning(true);
     setScanProgress(0);
 
-    const batchSize = 6;
+    const batchSize = 12;
     const collected: BistScanResult[] = [];
 
     for (let i = 0; i < list.length; i += batchSize) {
@@ -286,9 +286,11 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                         <span className="font-bold text-white">{item.code}</span>
                         <span
                           className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                            item.type === 'FON'
-                              ? 'bg-purple-500/15 text-purple-300'
-                              : 'bg-blue-500/15 text-blue-300'
+                            item.type === 'ENDEKS'
+                              ? 'bg-amber-500/15 text-amber-300'
+                              : item.type === 'FON'
+                                ? 'bg-purple-500/15 text-purple-300'
+                                : 'bg-blue-500/15 text-blue-300'
                           }`}
                         >
                           {item.type}
