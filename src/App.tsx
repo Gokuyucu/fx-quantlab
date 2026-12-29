@@ -83,6 +83,14 @@ export function App() {
   const [candles, setCandles] = useState<Candle[]>([]);
 
   const activeBroker = dataSource === 'live' ? liveApiMarketDataService : marketDataService;
+  const [liveProviderLabel, setLiveProviderLabel] = useState<string>('Canlı Piyasa Bağlanıyor...');
+
+  useEffect(() => {
+    if (dataSource !== 'live') return;
+    return liveApiMarketDataService.onStatusChange((_state, label) => {
+      setLiveProviderLabel(label);
+    });
+  }, [dataSource]);
 
   const [ticksBySymbol, setTicksBySymbol] = useState<Record<PairSymbol, PriceTick | null>>({
     'EUR/USD': null,
@@ -430,7 +438,7 @@ export function App() {
         dailyRealizedPnl={persisted.dailyRealizedPnl}
         dailyMaxLossPercent={persisted.dailyMaxLossPercent}
         isDisciplineLocked={riskCalc.isDisciplineLocked}
-        providerName={activeBroker.providerName}
+        providerName={dataSource === 'live' ? liveProviderLabel : marketDataService.providerName}
         onResetAccount={handleResetAccount}
       />
 
