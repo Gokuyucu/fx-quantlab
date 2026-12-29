@@ -43,7 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
   const unrealizedPnl = equity - balance;
 
   return (
-    <header className="h-14 px-4 bg-[#111622] border-b border-[#1E293B] flex items-center justify-between gap-4 shrink-0">
+    <header className="min-h-14 py-2 lg:py-0 lg:h-14 px-3 lg:px-4 bg-[#111622] border-b border-[#1E293B] flex flex-wrap items-center justify-between gap-2 lg:gap-4 shrink-0">
       {/* Brand & Feed Status */}
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2.5">

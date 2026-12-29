@@ -500,7 +500,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen h-screen flex flex-col bg-[#0B0E14] text-[#E2E8F0] overflow-hidden">
+    <div className="min-h-screen lg:h-screen flex flex-col bg-[#0B0E14] text-[#E2E8F0] lg:overflow-hidden">
       <Header
         activeView={activeView}
         onViewChange={setActiveView}

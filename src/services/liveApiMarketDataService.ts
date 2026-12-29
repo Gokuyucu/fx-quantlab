@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { MockMarketDataService, PAIR_METADATA } from './marketDataService';
 import type {
   Candle,
@@ -7,6 +8,9 @@ import type {
   PriceTick,
   Timeframe,
 } from '../types/forex';
+
+const isCorsFreeNative = (): boolean =>
+  Boolean(window.electronMarketApi?.fetchJson) || Capacitor.isNativePlatform();
 
 declare global {
   interface Window {
@@ -227,7 +231,7 @@ export class LiveApiMarketDataService implements IBrokerService {
       let candles: Candle[];
       let label: string;
 
-      if (window.electronMarketApi?.fetchJson) {
+      if (isCorsFreeNative()) {
         candles = await this.fetchYahooCandles(symbol, timeframe);
         label = 'Canlı Piyasa (Yahoo Finance FX/Altın)';
       } else {
@@ -273,7 +277,7 @@ export class LiveApiMarketDataService implements IBrokerService {
         let changePct24h: number;
         let label: string;
 
-        if (window.electronMarketApi?.fetchJson) {
+        if (isCorsFreeNative()) {
           const ySym = YAHOO_SYMBOL_MAP[symbol];
           const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
             ySym
