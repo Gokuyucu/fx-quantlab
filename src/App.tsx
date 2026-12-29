@@ -3,6 +3,7 @@ import { BottomPanel } from './components/BottomPanel';
 import { ChartPanel } from './components/ChartPanel';
 import { Header } from './components/Header';
 import { LeftSidebar } from './components/LeftSidebar';
+import { SignalForecastCard } from './components/SignalForecastCard';
 import { StrategyBacktestPanel } from './components/StrategyBacktestPanel';
 import { runBacktest } from './quant/backtester';
 import {
@@ -10,6 +11,7 @@ import {
   calculatePnlUsd,
   calculatePositionRisk,
 } from './quant/riskCalculator';
+import { generateOneHourForecast, type OneHourForecast } from './quant/signalPredictor';
 import { liveApiMarketDataService } from './services/liveApiMarketDataService';
 import { marketDataService, PAIR_METADATA } from './services/marketDataService';
 import type {
@@ -303,6 +305,23 @@ export function App() {
     }
   };
 
+  const oneHourForecast = useMemo(
+    () => generateOneHourForecast(candles, selectedSymbol),
+    [candles, selectedSymbol]
+  );
+
+  const handleApplyForecast = (forecast: OneHourForecast) => {
+    const meta = PAIR_METADATA[forecast.symbol];
+    const tick = ticksBySymbol[forecast.symbol];
+    const entry =
+      forecast.direction === 'BUY'
+        ? (tick?.ask ?? forecast.currentPrice)
+        : (tick?.bid ?? forecast.currentPrice);
+    setEntryPrice(entry.toFixed(meta.decimals));
+    setStopLoss(forecast.suggestedSL.toFixed(meta.decimals));
+    setTakeProfit(forecast.suggestedTP.toFixed(meta.decimals));
+  };
+
   const handleExecuteOrder = (direction: OrderDirection) => {
     if (riskCalc.isDisciplineLocked || riskCalc.direction !== direction) return;
 
@@ -440,7 +459,12 @@ export function App() {
           />
 
           <div className="flex-1 flex flex-col gap-3 min-w-0">
-            <div className="flex-1 min-h-[380px]">
+            <SignalForecastCard
+              forecast={oneHourForecast}
+              onApplyToCalculator={handleApplyForecast}
+            />
+
+            <div className="flex-1 min-h-[360px]">
               <ChartPanel
                 symbol={selectedSymbol}
                 timeframe={timeframe}
