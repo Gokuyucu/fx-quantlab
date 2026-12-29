@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   Cpu,
+  ExternalLink,
   FlaskConical,
   LayoutDashboard,
   RotateCcw,
@@ -14,6 +15,7 @@ interface HeaderProps {
   onViewChange: (view: 'terminal' | 'backtest') => void;
   dataSource: 'mock' | 'live';
   onToggleDataSource: () => void;
+  onOpenTradingView: () => void;
   balance: number;
   equity: number;
   dailyRealizedPnl: number;
@@ -28,6 +30,7 @@ export const Header: React.FC<HeaderProps> = ({
   onViewChange,
   dataSource,
   onToggleDataSource,
+  onOpenTradingView,
   balance,
   equity,
   dailyRealizedPnl,
@@ -123,6 +126,16 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </div>
         </div>
+
+        {/* TradingView Account Window Button */}
+        <button
+          onClick={onOpenTradingView}
+          title="TradingView hesabınızı ve grafiğinizi ayrı pencerede açın"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#0B0E14] border border-[#1E293B] hover:border-blue-500/50 text-xs font-medium text-blue-300 hover:text-blue-200 transition-colors cursor-pointer"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">TradingView</span>
+        </button>
 
         {/* Data Source Toggle */}
         <button

@@ -20,6 +20,45 @@ ipcMain.handle('market:fetch-json', async (_event, url) => {
   }
 });
 
+let tvWindow = null;
+
+ipcMain.handle('app:open-tradingview', (_event, symbol) => {
+  const tvSymbolMap = {
+    'EUR/USD': 'FX:EURUSD',
+    'GBP/USD': 'FX:GBPUSD',
+    'XAU/USD': 'OANDA:XAUUSD',
+  };
+  const tvSymbol = tvSymbolMap[symbol] || 'FX:EURUSD';
+  const targetUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol)}`;
+
+  if (tvWindow && !tvWindow.isDestroyed()) {
+    tvWindow.loadURL(targetUrl);
+    tvWindow.focus();
+    return;
+  }
+
+  tvWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 960,
+    minHeight: 640,
+    title: 'TradingView — FX QuantLab',
+    backgroundColor: '#0B0E14',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition: 'persist:tradingview',
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+
+  tvWindow.on('closed', () => {
+    tvWindow = null;
+  });
+
+  tvWindow.loadURL(targetUrl);
+});
+
 function createWindow() {
   const mainWindow = new BrowserWindow({
     width: 1440,

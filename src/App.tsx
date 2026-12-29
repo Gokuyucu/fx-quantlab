@@ -505,6 +505,22 @@ export function App() {
         onViewChange={setActiveView}
         dataSource={dataSource}
         onToggleDataSource={() => setDataSource((s) => (s === 'live' ? 'mock' : 'live'))}
+        onOpenTradingView={() => {
+          if (window.electronMarketApi?.openTradingView) {
+            void window.electronMarketApi.openTradingView(selectedSymbol);
+          } else {
+            const tvMap: Record<PairSymbol, string> = {
+              'EUR/USD': 'FX:EURUSD',
+              'GBP/USD': 'FX:GBPUSD',
+              'XAU/USD': 'OANDA:XAUUSD',
+            };
+            window.open(
+              `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvMap[selectedSymbol])}`,
+              '_blank',
+              'noopener,noreferrer'
+            );
+          }
+        }}
         balance={persisted.balance}
         equity={equity}
         dailyRealizedPnl={persisted.dailyRealizedPnl}

@@ -12,6 +12,7 @@ declare global {
   interface Window {
     electronMarketApi?: {
       fetchJson: (url: string) => Promise<unknown>;
+      openTradingView?: (symbol: string) => Promise<void>;
     };
   }
 }
