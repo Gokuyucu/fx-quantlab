@@ -12,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { OneHourForecast } from '../quant/signalPredictor';
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 
 interface SignalForecastCardProps {
   forecast: OneHourForecast | null;
@@ -33,7 +33,7 @@ export const SignalForecastCard: React.FC<SignalForecastCardProps> = ({
     return null;
   }
 
-  const meta = PAIR_METADATA[forecast.symbol];
+  const meta = getPairMetadata(forecast.symbol);
   const isBuy = forecast.direction === 'BUY';
   const isSell = forecast.direction === 'SELL';
 

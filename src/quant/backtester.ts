@@ -1,4 +1,4 @@
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type {
   BacktestResult,
   BacktestTrade,
@@ -99,7 +99,7 @@ export function runBacktest(
   config: StrategyConfig,
   initialBalance = 10_000
 ): BacktestResult {
-  const meta = PAIR_METADATA[symbol];
+  const meta = getPairMetadata(symbol);
   const lookup = buildLookup(candles);
 
   let equity = initialBalance;

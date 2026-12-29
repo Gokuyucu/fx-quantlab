@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Check, Edit3, Layers, XCircle } from 'lucide-react';
 import { calculateOpenPositionPnl } from '../quant/riskCalculator';
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type { JournalEntry, OpenPosition, PairSymbol, PriceTick } from '../types/forex';
 
 interface BottomPanelProps {
@@ -108,7 +108,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 </tr>
               ) : (
                 openPositions.map((pos) => {
-                  const meta = PAIR_METADATA[pos.symbol];
+                  const meta = getPairMetadata(pos.symbol);
                   const tick = ticksBySymbol[pos.symbol];
                   const currentPrice = tick
                     ? pos.direction === 'BUY'
@@ -247,7 +247,7 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                 </tr>
               ) : (
                 journal.map((entry) => {
-                  const meta = PAIR_METADATA[entry.symbol];
+                  const meta = getPairMetadata(entry.symbol);
                   const isEditing = editingId === entry.id;
 
                   return (

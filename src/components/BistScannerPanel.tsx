@@ -18,12 +18,14 @@ import {
 
 interface BistScannerPanelProps {
   onOpenTradingViewSymbol: (tvSymbol: string) => void;
+  onOpenInTerminal?: (symbol: string) => void;
 }
 
 type FilterMode = 'ALL' | 'HIGH_SCORE' | 'HISSE' | 'FON' | 'MOVERS';
 
 export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
   onOpenTradingViewSymbol,
+  onOpenInTerminal,
 }) => {
   const [instruments, setInstruments] = useState<BistInstrument[]>(() => getAllBistInstruments());
   const [results, setResults] = useState<BistScanResult[]>([]);
@@ -416,14 +418,25 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                     </td>
 
                     <td className="px-3.5 py-2.5 text-right font-sans">
-                      <button
-                        type="button"
-                        onClick={() => onOpenTradingViewSymbol(`BIST:${item.code}`)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B0E14] border border-[#1E293B] hover:border-blue-500/50 text-blue-300 text-[11px] cursor-pointer"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        TV
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        {onOpenInTerminal && !item.symbol.startsWith('TEFAS:') && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenInTerminal(item.symbol)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 hover:bg-amber-500/25 text-amber-300 text-[11px] font-medium cursor-pointer"
+                          >
+                            Terminal
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenTradingViewSymbol(`BIST:${item.code}`)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B0E14] border border-[#1E293B] hover:border-blue-500/50 text-blue-300 text-[11px] cursor-pointer"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          TV
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

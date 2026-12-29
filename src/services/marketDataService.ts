@@ -1,6 +1,7 @@
 import type { Candle, IBrokerService, PairMetadata, PairSymbol, PriceTick, Timeframe } from '../types/forex';
+import { getAllBistInstruments } from './bistMarketService';
 
-export const PAIR_METADATA: Record<PairSymbol, PairMetadata> = {
+export const PAIR_METADATA: Record<string, PairMetadata> = {
   'EUR/USD': {
     symbol: 'EUR/USD',
     name: 'Euro / US Dollar',
@@ -10,6 +11,8 @@ export const PAIR_METADATA: Record<PairSymbol, PairMetadata> = {
     pipValuePerStandardLot: 10,
     spreadPips: 0.8,
     basePrice: 1.0842,
+    market: 'FOREX',
+    currencySymbol: '$',
   },
   'GBP/USD': {
     symbol: 'GBP/USD',
@@ -20,6 +23,8 @@ export const PAIR_METADATA: Record<PairSymbol, PairMetadata> = {
     pipValuePerStandardLot: 10,
     spreadPips: 1.2,
     basePrice: 1.2685,
+    market: 'FOREX',
+    currencySymbol: '$',
   },
   'XAU/USD': {
     symbol: 'XAU/USD',
@@ -30,8 +35,30 @@ export const PAIR_METADATA: Record<PairSymbol, PairMetadata> = {
     pipValuePerStandardLot: 1, // $0.01 move * 100 oz = $1 per pip per 1.00 lot
     spreadPips: 22, // $0.22 spread
     basePrice: 2638.5,
+    market: 'FOREX',
+    currencySymbol: '$',
   },
 };
+
+export function getPairMetadata(symbol: PairSymbol): PairMetadata {
+  if (PAIR_METADATA[symbol]) return PAIR_METADATA[symbol];
+  const bist = getAllBistInstruments().find(
+    (b) => b.symbol === symbol || b.code === symbol
+  );
+  const cleanCode = symbol.replace('.IS', '');
+  return {
+    symbol: symbol.endsWith('.IS') ? symbol : `${cleanCode}.IS`,
+    name: bist ? `${bist.name} (${bist.type})` : `${cleanCode} BIST`,
+    pipSize: 0.01,
+    decimals: 2,
+    contractSize: 1,
+    pipValuePerStandardLot: 0.01, // 1 share * 0.01 move = 0.01 per share
+    spreadPips: 2,
+    basePrice: bist?.basePrice ?? 50.0,
+    market: 'BIST',
+    currencySymbol: '₺',
+  };
+}
 
 const TIMEFRAME_SECONDS: Record<Timeframe, number> = {
   '15m': 15 * 60,
@@ -75,7 +102,7 @@ export class MockMarketDataService implements IBrokerService {
   private open24hMap = new Map<PairSymbol, number>();
 
   getPairMetadata(symbol: PairSymbol): PairMetadata {
-    return PAIR_METADATA[symbol];
+    return getPairMetadata(symbol);
   }
 
   getAllPairs(): PairMetadata[] {
@@ -89,7 +116,7 @@ export class MockMarketDataService implements IBrokerService {
       return existing.slice(-count);
     }
 
-    const meta = PAIR_METADATA[symbol];
+    const meta = getPairMetadata(symbol);
     const tfSec = TIMEFRAME_SECONDS[timeframe];
     const nowSec = Math.floor(Date.now() / 1000);
     const alignedNow = Math.floor(nowSec / tfSec) * tfSec;
@@ -97,7 +124,11 @@ export class MockMarketDataService implements IBrokerService {
 
     const tfVolMultiplier = Math.sqrt(tfSec / 3600);
     const baseStepVol =
-      symbol === 'XAU/USD' ? 3.8 * tfVolMultiplier : 0.0011 * tfVolMultiplier;
+      meta.market === 'BIST'
+        ? meta.basePrice * 0.0085 * tfVolMultiplier
+        : symbol === 'XAU/USD'
+          ? 3.8 * tfVolMultiplier
+          : 0.0011 * tfVolMultiplier;
 
     const candles: Candle[] = [];
     // Start slightly offset so price arrives near basePrice
@@ -155,9 +186,14 @@ export class MockMarketDataService implements IBrokerService {
     onTick: (tick: PriceTick, updatedCandle: Candle) => void,
     timeframe: Timeframe = '1H'
   ): () => void {
-    const meta = PAIR_METADATA[symbol];
+    const meta = getPairMetadata(symbol);
     const tfSec = TIMEFRAME_SECONDS[timeframe];
-    const tickVol = symbol === 'XAU/USD' ? 0.55 : 0.00018;
+    const tickVol =
+      meta.market === 'BIST'
+        ? meta.basePrice * 0.0015
+        : symbol === 'XAU/USD'
+          ? 0.55
+          : 0.00018;
 
     const timer = window.setInterval(async () => {
       const cacheKey = `${symbol}_${timeframe}`;

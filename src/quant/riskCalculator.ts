@@ -1,8 +1,8 @@
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type { OpenPosition, PairSymbol, RiskCalculation, RiskInput } from '../types/forex';
 
 export function calculatePositionRisk(input: RiskInput): RiskCalculation {
-  const meta = PAIR_METADATA[input.symbol];
+  const meta = getPairMetadata(input.symbol);
   const {
     balance,
     riskPercent,
@@ -128,7 +128,7 @@ export function calculatePnlUsd(
   exitPrice: number,
   lotSize: number
 ): number {
-  const meta = PAIR_METADATA[symbol];
+  const meta = getPairMetadata(symbol);
   const priceDiff = direction === 'BUY' ? exitPrice - entryPrice : entryPrice - exitPrice;
   const pips = priceDiff / meta.pipSize;
   return pips * meta.pipValuePerStandardLot * lotSize;

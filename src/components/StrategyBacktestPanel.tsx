@@ -10,7 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type {
   BacktestResult,
   Candle,
@@ -114,7 +114,7 @@ export const StrategyBacktestPanel: React.FC<StrategyBacktestPanelProps> = ({
   onRunBacktest,
   onViewOnChart,
 }) => {
-  const meta = PAIR_METADATA[symbol];
+  const meta = getPairMetadata(symbol);
 
   const handleAddCondition = () => {
     const next: StrategyCondition = {

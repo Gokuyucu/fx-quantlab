@@ -13,8 +13,9 @@ import {
   calculatePositionRisk,
 } from './quant/riskCalculator';
 import { generateOneHourForecast, type OneHourForecast } from './quant/signalPredictor';
+import { getPairMetadata } from './services/marketDataService';
 import { liveApiMarketDataService } from './services/liveApiMarketDataService';
-import { marketDataService, PAIR_METADATA } from './services/marketDataService';
+import { marketDataService } from './services/marketDataService';
 import type {
   BacktestResult,
   Candle,
@@ -183,12 +184,18 @@ export function App() {
 
   // Helper to pre-fill entry/SL/TP when switching symbols
   const populateDefaultPrices = useCallback((sym: PairSymbol, midPrice: number) => {
-    const meta = PAIR_METADATA[sym];
-    const slPips = sym === 'XAU/USD' ? 250 : 25;
-    const tpPips = sym === 'XAU/USD' ? 500 : 50;
+    const meta = getPairMetadata(sym);
+    const slOffset =
+      meta.market === 'BIST'
+        ? midPrice * 0.03
+        : (sym === 'XAU/USD' ? 250 : 25) * meta.pipSize;
+    const tpOffset =
+      meta.market === 'BIST'
+        ? midPrice * 0.06
+        : (sym === 'XAU/USD' ? 500 : 50) * meta.pipSize;
     setEntryPrice(midPrice.toFixed(meta.decimals));
-    setStopLoss((midPrice - slPips * meta.pipSize).toFixed(meta.decimals));
-    setTakeProfit((midPrice + tpPips * meta.pipSize).toFixed(meta.decimals));
+    setStopLoss((midPrice - slOffset).toFixed(meta.decimals));
+    setTakeProfit((midPrice + tpOffset).toFixed(meta.decimals));
   }, []);
 
   // Load historical candles when symbol, timeframe, or dataSource changes
@@ -207,10 +214,10 @@ export function App() {
     };
   }, [activeBroker, selectedSymbol, timeframe, populateDefaultPrices]);
 
-  // Subscribe to live ticks for all 3 pairs
+  // Subscribe to live ticks for Forex pairs + active selectedSymbol
   useEffect(() => {
     const unsubs: (() => void)[] = [];
-    const symbols: PairSymbol[] = ['EUR/USD', 'GBP/USD', 'XAU/USD'];
+    const symbols = Array.from(new Set<PairSymbol>(['EUR/USD', 'GBP/USD', 'XAU/USD', selectedSymbol]));
 
     for (const sym of symbols) {
       const unsub = activeBroker.subscribeTicks(
@@ -342,20 +349,26 @@ export function App() {
   }, [persisted.balance, persisted.openPositions, ticksBySymbol]);
 
   const handleSnapToMarket = (direction: OrderDirection) => {
-    const meta = PAIR_METADATA[selectedSymbol];
+    const meta = getPairMetadata(selectedSymbol);
     const tick = ticksBySymbol[selectedSymbol];
     const mid = tick?.mid ?? candles[candles.length - 1]?.close ?? meta.basePrice;
     const entry = direction === 'BUY' ? (tick?.ask ?? mid) : (tick?.bid ?? mid);
-    const slPips = selectedSymbol === 'XAU/USD' ? 250 : 25;
-    const tpPips = selectedSymbol === 'XAU/USD' ? 500 : 50;
+    const slOffset =
+      meta.market === 'BIST'
+        ? entry * 0.03
+        : (selectedSymbol === 'XAU/USD' ? 250 : 25) * meta.pipSize;
+    const tpOffset =
+      meta.market === 'BIST'
+        ? entry * 0.06
+        : (selectedSymbol === 'XAU/USD' ? 500 : 50) * meta.pipSize;
 
     setEntryPrice(entry.toFixed(meta.decimals));
     if (direction === 'BUY') {
-      setStopLoss((entry - slPips * meta.pipSize).toFixed(meta.decimals));
-      setTakeProfit((entry + tpPips * meta.pipSize).toFixed(meta.decimals));
+      setStopLoss((entry - slOffset).toFixed(meta.decimals));
+      setTakeProfit((entry + tpOffset).toFixed(meta.decimals));
     } else {
-      setStopLoss((entry + slPips * meta.pipSize).toFixed(meta.decimals));
-      setTakeProfit((entry - tpPips * meta.pipSize).toFixed(meta.decimals));
+      setStopLoss((entry + slOffset).toFixed(meta.decimals));
+      setTakeProfit((entry - tpOffset).toFixed(meta.decimals));
     }
   };
 
@@ -437,7 +450,7 @@ export function App() {
   };
 
   const handleApplyForecast = (forecast: OneHourForecast) => {
-    const meta = PAIR_METADATA[forecast.symbol];
+    const meta = getPairMetadata(forecast.symbol);
     const tick = ticksBySymbol[forecast.symbol];
     const entry =
       forecast.direction === 'BUY'
@@ -686,6 +699,10 @@ export function App() {
         />
       ) : (
         <BistScannerPanel
+          onOpenInTerminal={(sym) => {
+            setSelectedSymbol(sym);
+            setActiveView('terminal');
+          }}
           onOpenTradingViewSymbol={(tvSymbol) => {
             if (window.electronMarketApi?.openTradingView) {
               void window.electronMarketApi.openTradingView(tvSymbol);

@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { MockMarketDataService, PAIR_METADATA } from './marketDataService';
+import { getPairMetadata, MockMarketDataService, PAIR_METADATA } from './marketDataService';
 import type {
   Candle,
   IBrokerService,
@@ -154,7 +154,7 @@ export class LiveApiMarketDataService implements IBrokerService {
   }
 
   getPairMetadata(symbol: PairSymbol): PairMetadata {
-    return PAIR_METADATA[symbol];
+    return getPairMetadata(symbol);
   }
 
   getAllPairs(): PairMetadata[] {
@@ -162,9 +162,9 @@ export class LiveApiMarketDataService implements IBrokerService {
   }
 
   private async fetchYahooCandles(symbol: PairSymbol, timeframe: Timeframe): Promise<Candle[]> {
-    const ySym = YAHOO_SYMBOL_MAP[symbol];
+    const ySym = YAHOO_SYMBOL_MAP[symbol] ?? symbol;
     const { interval, range } = YAHOO_INTERVAL_MAP[timeframe];
-    const meta = PAIR_METADATA[symbol];
+    const meta = getPairMetadata(symbol);
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
       ySym
     )}?interval=${interval}&range=${range}`;
@@ -200,8 +200,11 @@ export class LiveApiMarketDataService implements IBrokerService {
 
   private async fetchKrakenCandles(symbol: PairSymbol, timeframe: Timeframe): Promise<Candle[]> {
     const kPair = KRAKEN_PAIR_MAP[symbol];
+    if (!kPair) {
+      throw new Error('Kraken only supports Forex/Gold');
+    }
     const interval = KRAKEN_INTERVAL_MAP[timeframe];
-    const meta = PAIR_METADATA[symbol];
+    const meta = getPairMetadata(symbol);
     const url = `https://api.kraken.com/0/public/OHLC?pair=${kPair}&interval=${interval}`;
 
     const data = await fetchJsonSafe<KrakenOhlcResponse>(url);
@@ -238,7 +241,7 @@ export class LiveApiMarketDataService implements IBrokerService {
 
       if (isCorsFreeNative()) {
         candles = await this.fetchYahooCandles(symbol, timeframe);
-        label = 'Canlı Piyasa (Yahoo Finance FX/Altın)';
+        label = 'Canlı Piyasa (Yahoo Finance FX/BIST)';
       } else {
         candles = await this.fetchKrakenCandles(symbol, timeframe);
         label = 'Canlı Piyasa (Kraken FX/Altın)';
@@ -261,7 +264,7 @@ export class LiveApiMarketDataService implements IBrokerService {
     onTick: (tick: PriceTick, updatedCandle: Candle) => void,
     timeframe: Timeframe = '1H'
   ): () => void {
-    const meta = PAIR_METADATA[symbol];
+    const meta = getPairMetadata(symbol);
     let stopped = false;
     let fallbackUnsub: (() => void) | null = null;
     let consecutiveErrors = 0;
@@ -283,7 +286,7 @@ export class LiveApiMarketDataService implements IBrokerService {
         let label: string;
 
         if (isCorsFreeNative()) {
-          const ySym = YAHOO_SYMBOL_MAP[symbol];
+          const ySym = YAHOO_SYMBOL_MAP[symbol] ?? symbol;
           const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
             ySym
           )}?interval=1m&range=1d`;
@@ -298,9 +301,10 @@ export class LiveApiMarketDataService implements IBrokerService {
           bid = roundPrice(mid - halfSpread, meta.decimals);
           ask = roundPrice(mid + halfSpread, meta.decimals);
           changePct24h = prevClose > 0 ? ((mid - prevClose) / prevClose) * 100 : 0;
-          label = 'Canlı Piyasa (Yahoo Finance FX/Altın)';
+          label = 'Canlı Piyasa (Yahoo Finance FX/BIST)';
         } else {
           const kPair = KRAKEN_PAIR_MAP[symbol];
+          if (!kPair) throw new Error('No Kraken pair for BIST');
           const url = `https://api.kraken.com/0/public/Ticker?pair=${kPair}`;
           const data = await fetchJsonSafe<KrakenTickerResponse>(url);
           if (data.error && data.error.length > 0) throw new Error(data.error.join(', '));

@@ -14,7 +14,7 @@ import {
 } from 'lightweight-charts';
 import { Activity, BarChart2, Layers, TrendingUp } from 'lucide-react';
 import { calculateEMA, calculateMACD, calculateRSI } from '../quant/indicators';
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type {
   BacktestTrade,
   Candle,
@@ -57,7 +57,7 @@ export const ChartPanel: React.FC<ChartPanelProps> = ({
   stopLoss,
   takeProfit,
 }) => {
-  const meta = PAIR_METADATA[symbol];
+  const meta = getPairMetadata(symbol);
   const mainContainerRef = useRef<HTMLDivElement>(null);
   const rsiContainerRef = useRef<HTMLDivElement>(null);
   const macdContainerRef = useRef<HTMLDivElement>(null);

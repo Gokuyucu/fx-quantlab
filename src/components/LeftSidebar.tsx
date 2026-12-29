@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -6,9 +6,11 @@ import {
   Calculator,
   Crosshair,
   Lock,
+  Search,
   TrendingUp,
 } from 'lucide-react';
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getAllBistInstruments } from '../services/bistMarketService';
+import { getPairMetadata, PAIR_METADATA } from '../services/marketDataService';
 import type { OrderDirection, PairSymbol, PriceTick, RiskCalculation } from '../types/forex';
 
 interface LeftSidebarProps {
@@ -31,7 +33,7 @@ interface LeftSidebarProps {
   onExecuteOrder: (direction: OrderDirection) => void;
 }
 
-const SYMBOLS: PairSymbol[] = ['EUR/USD', 'GBP/USD', 'XAU/USD'];
+const FOREX_SYMBOLS: PairSymbol[] = ['EUR/USD', 'GBP/USD', 'XAU/USD'];
 
 export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   selectedSymbol,
@@ -52,67 +54,182 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   onSnapToMarket,
   onExecuteOrder,
 }) => {
+  const selectedMeta = getPairMetadata(selectedSymbol);
+  const [marketTab, setMarketTab] = useState<'FOREX' | 'BIST'>(
+    selectedMeta.market === 'BIST' ? 'BIST' : 'FOREX'
+  );
+  const [bistSearch, setBistSearch] = useState('');
+
+  const allBist = useMemo(() => getAllBistInstruments(), []);
+  const filteredBist = useMemo(() => {
+    const q = bistSearch.trim().toUpperCase();
+    if (!q) return allBist.slice(0, 40);
+    return allBist
+      .filter((b) => b.code.includes(q) || b.name.toUpperCase().includes(q))
+      .slice(0, 50);
+  }, [allBist, bistSearch]);
+
   const dailyLossProgress = Math.min(
     100,
     dailyMaxLossPercent > 0 ? (riskCalc.dailyLossPercent / dailyMaxLossPercent) * 100 : 0
   );
 
+  const isBist = selectedMeta.market === 'BIST';
+
   return (
     <aside className="w-full lg:w-[320px] xl:w-[340px] shrink-0 flex flex-col gap-3 overflow-y-auto pr-0.5">
-      {/* Pair Selector */}
+      {/* Market & Instrument Selector */}
       <section className="bg-[#111622] border border-[#1E293B] rounded-xl p-3">
-        <div className="flex items-center justify-between mb-2.5">
+        <div className="flex items-center justify-between mb-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-blue-400" />
-            Pariteler
+            Piyasalar
           </h2>
-          <span className="text-[10px] text-slate-500">Spread Dahil</span>
+          <div className="flex items-center bg-[#0B0E14] p-0.5 rounded-lg border border-[#1E293B]">
+            <button
+              type="button"
+              onClick={() => {
+                setMarketTab('FOREX');
+                if (isBist) onSelectSymbol('EUR/USD');
+              }}
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors cursor-pointer ${
+                marketTab === 'FOREX'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Forex & Altın
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMarketTab('BIST');
+                if (!isBist) onSelectSymbol('THYAO.IS');
+              }}
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded-md transition-colors cursor-pointer ${
+                marketTab === 'BIST'
+                  ? 'bg-amber-500 text-[#0B0E14]'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              BIST ({allBist.length})
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-col gap-1.5">
-          {SYMBOLS.map((sym) => {
-            const meta = PAIR_METADATA[sym];
-            const tick = ticksBySymbol[sym];
-            const isSelected = sym === selectedSymbol;
-            const isPositive = (tick?.changePct24h ?? 0) >= 0;
+        {marketTab === 'FOREX' ? (
+          <div className="flex flex-col gap-1.5">
+            {FOREX_SYMBOLS.map((sym) => {
+              const meta = PAIR_METADATA[sym];
+              const tick = ticksBySymbol[sym];
+              const isSelected = sym === selectedSymbol;
+              const isPositive = (tick?.changePct24h ?? 0) >= 0;
 
-            return (
-              <button
-                key={sym}
-                onClick={() => onSelectSymbol(sym)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-blue-600/15 border-blue-500/50 shadow-sm'
-                    : 'bg-[#0B0E14] border-[#1E293B] hover:border-slate-700'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-white">{sym}</span>
-                    {isSelected && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
-                    )}
+              return (
+                <button
+                  key={sym}
+                  onClick={() => onSelectSymbol(sym)}
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                    isSelected
+                      ? 'bg-blue-600/15 border-blue-500/50 shadow-sm'
+                      : 'bg-[#0B0E14] border-[#1E293B] hover:border-slate-700'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-white">{sym}</span>
+                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />}
+                    </div>
+                    <span className="text-[10px] text-slate-500">{meta.name}</span>
                   </div>
-                  <span className="text-[10px] text-slate-500">{meta.name}</span>
-                </div>
 
-                <div className="text-right font-mono-num">
-                  <div className="text-xs font-semibold text-white">
-                    {tick ? tick.mid.toFixed(meta.decimals) : meta.basePrice.toFixed(meta.decimals)}
+                  <div className="text-right font-mono-num">
+                    <div className="text-xs font-semibold text-white">
+                      {tick ? tick.mid.toFixed(meta.decimals) : meta.basePrice.toFixed(meta.decimals)}
+                    </div>
+                    <div
+                      className={`text-[10px] font-medium ${
+                        isPositive ? 'text-[#00C087]' : 'text-[#F6465D]'
+                      }`}
+                    >
+                      {isPositive ? '+' : ''}
+                      {(tick?.changePct24h ?? 0).toFixed(2)}%
+                    </div>
                   </div>
-                  <div
-                    className={`text-[10px] font-medium ${
-                      isPositive ? 'text-[#00C087]' : 'text-[#F6465D]'
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={bistSearch}
+                onChange={(e) => setBistSearch(e.target.value)}
+                placeholder="BIST Hisse, Endeks veya Fon ara (THYAO, XU100)..."
+                className="w-full bg-[#0B0E14] border border-[#1E293B] focus:border-amber-500 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-white outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1 max-h-[168px] overflow-y-auto pr-0.5">
+              {filteredBist.map((item) => {
+                const tick = ticksBySymbol[item.symbol];
+                const isSelected = item.symbol === selectedSymbol;
+                const isPositive = (tick?.changePct24h ?? 0) >= 0;
+
+                return (
+                  <button
+                    key={item.symbol}
+                    onClick={() => onSelectSymbol(item.symbol)}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-500/15 border-amber-500/50'
+                        : 'bg-[#0B0E14] border-[#1E293B] hover:border-slate-700'
                     }`}
                   >
-                    {isPositive ? '+' : ''}
-                    {(tick?.changePct24h ?? 0).toFixed(2)}%
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-white">{item.code}</span>
+                        <span
+                          className={`text-[9px] px-1 py-0.2 rounded font-semibold ${
+                            item.type === 'ENDEKS'
+                              ? 'bg-amber-500/20 text-amber-300'
+                              : item.type === 'FON'
+                                ? 'bg-purple-500/20 text-purple-300'
+                                : 'bg-blue-500/20 text-blue-300'
+                          }`}
+                        >
+                          {item.type}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-500 block truncate max-w-[165px]">
+                        {item.name}
+                      </span>
+                    </div>
+
+                    <div className="text-right font-mono-num shrink-0">
+                      <div className="text-xs font-semibold text-white">
+                        ₺{(tick?.mid ?? item.basePrice).toFixed(2)}
+                      </div>
+                      {tick && (
+                        <div
+                          className={`text-[10px] font-medium ${
+                            isPositive ? 'text-[#00C087]' : 'text-[#F6465D]'
+                          }`}
+                        >
+                          {isPositive ? '+' : ''}
+                          {tick.changePct24h.toFixed(2)}%
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Smart Risk Management & Position Size Calculator */}
@@ -120,7 +237,7 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
             <Calculator className="w-3.5 h-3.5 text-amber-400" />
-            Akıllı Risk & Lot Hesaplayıcı
+            {isBist ? 'Risk & Pay Hesaplayıcı' : 'Akıllı Risk & Lot Hesaplayıcı'}
           </h2>
           <span className="text-[11px] font-mono-num text-slate-400">
             ${balance.toLocaleString('en-US', { maximumFractionDigits: 0 })}
@@ -273,9 +390,11 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
           ) : (
             <>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] text-slate-400">Önerilen Lot</span>
+                <span className="text-[11px] text-slate-400">
+                  {isBist ? 'Önerilen Miktar' : 'Önerilen Lot'}
+                </span>
                 <span className="text-sm font-bold font-mono-num text-white">
-                  {riskCalc.lotSize.toFixed(2)} Lot
+                  {isBist ? `${Math.round(riskCalc.lotSize)} Adet` : `${riskCalc.lotSize.toFixed(2)} Lot`}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-[#1A2233] text-[11px] font-mono-num">
@@ -296,7 +415,9 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
                 <div className="text-right">
                   <span className="text-slate-500 block text-[10px]">SL Mesafesi</span>
                   <span className="text-slate-200 font-semibold">
-                    {riskCalc.stopDistancePips.toFixed(1)} pip
+                    {isBist
+                      ? `₺${(riskCalc.stopDistancePips * 0.01).toFixed(2)}`
+                      : `${riskCalc.stopDistancePips.toFixed(1)} pip`}
                   </span>
                 </div>
                 <div>

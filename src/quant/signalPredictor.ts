@@ -1,4 +1,4 @@
-import { PAIR_METADATA } from '../services/marketDataService';
+import { getPairMetadata } from '../services/marketDataService';
 import type { Candle, OrderDirection, PairSymbol } from '../types/forex';
 import { calculateEMA, calculateMACD, calculateRSI } from './indicators';
 
@@ -65,7 +65,7 @@ export function generateOneHourForecast(
 ): OneHourForecast | null {
   if (candles.length < 60) return null;
 
-  const meta = PAIR_METADATA[symbol];
+  const meta = getPairMetadata(symbol);
   const lastCandle = candles[candles.length - 1];
   const currentPrice = lastCandle.close;
 

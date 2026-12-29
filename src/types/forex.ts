@@ -1,16 +1,18 @@
-export type PairSymbol = 'EUR/USD' | 'GBP/USD' | 'XAU/USD';
+export type PairSymbol = string;
 
 export type Timeframe = '15m' | '1H' | '4H' | '1D';
 
 export interface PairMetadata {
   symbol: PairSymbol;
   name: string;
-  pipSize: number; // e.g. 0.0001 for EUR/USD, 0.01 for XAU/USD
-  decimals: number; // 5 for EUR/USD & GBP/USD, 2 for XAU/USD
-  contractSize: number; // 100,000 for FX, 100 oz for XAU/USD
-  pipValuePerStandardLot: number; // $10 for EUR/USD & GBP/USD, $1 for 0.01 move on 100 oz XAU/USD
+  pipSize: number; // e.g. 0.0001 for EUR/USD, 0.01 for XAU/USD & BIST
+  decimals: number; // 5 for EUR/USD & GBP/USD, 2 for XAU/USD & BIST
+  contractSize: number; // 100,000 for FX, 100 oz for XAU/USD, 1 share for BIST
+  pipValuePerStandardLot: number; // $10 for EUR/USD & GBP/USD, $1 for XAU/USD, 0.01 for 1 BIST share
   spreadPips: number;
   basePrice: number;
+  market?: 'FOREX' | 'BIST';
+  currencySymbol?: '$' | '₺';
 }
 
 export interface Candle {
