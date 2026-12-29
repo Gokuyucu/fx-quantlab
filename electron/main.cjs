@@ -25,14 +25,17 @@ ipcMain.handle('state:save', async (_event, state) => {
   }
 });
 
-ipcMain.handle('market:fetch-json', async (_event, url) => {
+ipcMain.handle('market:fetch-json', async (_event, url, options) => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7000);
+  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     const res = await fetch(url, {
+      method: options?.method || 'GET',
+      body: options?.body || undefined,
       signal: controller.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) FXQuantLab/1.0',
+        ...(options?.headers || {}),
       },
     });
     if (!res.ok) {

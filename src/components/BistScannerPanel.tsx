@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { evaluateBistBreakout, type BistScanResult } from '../quant/bistScanner';
 import {
-  BIST_UNIVERSE,
   fetchBistInstrumentData,
+  fetchTefasFundsScan,
+  getAllBistInstruments,
   type BistInstrument,
 } from '../services/bistMarketService';
 
@@ -24,7 +25,7 @@ type FilterMode = 'ALL' | 'HIGH_SCORE' | 'HISSE' | 'FON' | 'MOVERS';
 export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
   onOpenTradingViewSymbol,
 }) => {
-  const [instruments, setInstruments] = useState<BistInstrument[]>(BIST_UNIVERSE);
+  const [instruments, setInstruments] = useState<BistInstrument[]>(() => getAllBistInstruments());
   const [results, setResults] = useState<BistScanResult[]>([]);
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scanProgress, setScanProgress] = useState<number>(0);
@@ -37,8 +38,18 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
     setIsScanning(true);
     setScanProgress(0);
 
-    const batchSize = 12;
+    // Fetch TEFAS funds in parallel at the start
+    const tefasPromise = fetchTefasFundsScan();
+    const batchSize = 18;
     const collected: BistScanResult[] = [];
+
+    const tefasResults = await tefasPromise;
+    collected.push(...tefasResults);
+    setResults(
+      [...collected].sort(
+        (a, b) => b.breakoutScore - a.breakoutScore || b.dailyChangePct - a.dailyChangePct
+      )
+    );
 
     for (let i = 0; i < list.length; i += batchSize) {
       const batch = list.slice(i, i + batchSize);
@@ -47,10 +58,14 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
         collected.push(evaluateBistBreakout(itemData));
       }
       setScanProgress(Math.min(list.length, i + batch.length));
+      // Stream partial results every batch so UI updates live
+      setResults(
+        [...collected].sort(
+          (a, b) => b.breakoutScore - a.breakoutScore || b.dailyChangePct - a.dailyChangePct
+        )
+      );
     }
 
-    collected.sort((a, b) => b.breakoutScore - a.breakoutScore || b.dailyChangePct - a.dailyChangePct);
-    setResults(collected);
     setLastScanTime(
       new Date().toLocaleTimeString('tr-TR', {
         hour: '2-digit',
@@ -279,7 +294,7 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredResults.map((item) => (
+                filteredResults.slice(0, 200).map((item) => (
                   <tr key={item.symbol} className="hover:bg-[#161C2C]">
                     <td className="px-3.5 py-2.5 font-sans">
                       <div className="flex items-center gap-2">
@@ -302,7 +317,11 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                     </td>
 
                     <td className="px-3.5 py-2.5 text-white font-semibold">
-                      ₺{item.currentPrice.toFixed(2)}
+                      {item.symbol.startsWith('TEFAS:') ? (
+                        <span className="text-[11px] text-purple-300">TEFAS</span>
+                      ) : (
+                        `₺${item.currentPrice.toFixed(2)}`
+                      )}
                     </td>
 
                     <td
@@ -315,19 +334,33 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                     </td>
 
                     <td className="px-3.5 py-2.5">
-                      <span className="text-slate-200 block">₺{item.tavanPrice.toFixed(2)}</span>
-                      <span className="text-[10px] text-slate-500">
-                        Kalan: %{item.distanceToTavanPct.toFixed(1)}
-                      </span>
+                      {item.symbol.startsWith('TEFAS:') ? (
+                        <span className="text-[10px] text-slate-500">Günlük Değerleme</span>
+                      ) : (
+                        <>
+                          <span className="text-slate-200 block">₺{item.tavanPrice.toFixed(2)}</span>
+                          <span className="text-[10px] text-slate-500">
+                            Kalan: %{item.distanceToTavanPct.toFixed(1)}
+                          </span>
+                        </>
+                      )}
                     </td>
 
                     <td className="px-3.5 py-2.5">
-                      <span className="text-rose-400 font-semibold block">
-                        ₺{item.stopLossPrice.toFixed(2)}
-                      </span>
-                      <span className="text-[10px] text-slate-500">
-                        -%{item.stopLossPct.toFixed(1)}
-                      </span>
+                      {item.symbol.startsWith('TEFAS:') ? (
+                        <span className="text-rose-400 font-semibold block">
+                          -%{item.stopLossPct.toFixed(1)}
+                        </span>
+                      ) : (
+                        <>
+                          <span className="text-rose-400 font-semibold block">
+                            ₺{item.stopLossPrice.toFixed(2)}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            -%{item.stopLossPct.toFixed(1)}
+                          </span>
+                        </>
+                      )}
                     </td>
 
                     <td className="px-3.5 py-2.5">

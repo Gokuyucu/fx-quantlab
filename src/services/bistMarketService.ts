@@ -1,4 +1,7 @@
+import { Capacitor } from '@capacitor/core';
+import type { BistScanResult } from '../quant/bistScanner';
 import type { Candle } from '../types/forex';
+import { EXTRA_BIST_INSTRUMENTS, TEFAS_POPULAR_FUNDS } from './bistFullUniverse';
 
 export type BistAssetType = 'ENDEKS' | 'HISSE' | 'FON';
 
@@ -295,4 +298,146 @@ export async function fetchBistInstrumentData(
       isLive: false,
     };
   }
+}
+
+export function getAllBistInstruments(): BistInstrument[] {
+  const seen = new Set<string>();
+  const merged: BistInstrument[] = [];
+  for (const item of [...BIST_UNIVERSE, ...EXTRA_BIST_INSTRUMENTS]) {
+    if (!seen.has(item.code)) {
+      seen.add(item.code);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+interface TefasFundRow {
+  FONKODU?: string;
+  FONUNVAN?: string;
+  FONTURACIKLAMA?: string;
+  GETIRI1A?: number | null;
+  GETIRI3A?: number | null;
+  GETIRI6A?: number | null;
+  GETIRI1Y?: number | null;
+}
+
+export async function fetchTefasFundsScan(): Promise<BistScanResult[]> {
+  const url = 'https://www.tefas.gov.tr/api/DB/BindComparisonFundReturns';
+  const body = 'calismatipi=2&fontip=YAT&sfontur=&kurucukod=&fongrup=&fonturkod=&fonunvantip=&bastarih=&bittarih=&islemdurum=1';
+
+  try {
+    let payload: { data?: TefasFundRow[] } | null = null;
+
+    if (window.electronMarketApi?.fetchJson) {
+      payload = (await window.electronMarketApi.fetchJson(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          Referer: 'https://www.tefas.gov.tr/FonKarsilastirma.aspx',
+        },
+        body,
+      })) as { data?: TefasFundRow[] };
+    } else if (Capacitor.isNativePlatform()) {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        },
+        body,
+      });
+      if (res.ok) {
+        payload = (await res.json()) as { data?: TefasFundRow[] };
+      }
+    }
+
+    const rows = payload?.data ?? [];
+    if (rows.length > 0) {
+      return rows
+        .filter((r) => r.FONKODU && r.FONUNVAN)
+        .map((r) => {
+          const code = String(r.FONKODU).trim();
+          const m1 = Number(r.GETIRI1A ?? 0);
+          const m3 = Number(r.GETIRI3A ?? 0);
+          const y1 = Number(r.GETIRI1Y ?? 0);
+          // Momentum score based on 1M & 3M TEFAS return acceleration
+          const score = Math.max(
+            0,
+            Math.min(100, Math.round(35 + m1 * 2.5 + (m3 > 0 ? Math.min(25, m3 * 0.6) : 0)))
+          );
+          const signalLabel =
+            score >= 72
+              ? 'TAVAN ADAYI (+%10)'
+              : score >= 55
+                ? 'GÜÇLÜ MOMENTUM'
+                : score >= 38
+                  ? 'İZLEMEDE'
+                  : 'ZAYIF';
+
+          return {
+            symbol: `TEFAS:${code}`,
+            code,
+            name: String(r.FONUNVAN).trim(),
+            type: 'FON',
+            sector: String(r.FONTURACIKLAMA || 'TEFAS Fonu'),
+            currentPrice: 1,
+            prevClose: 1,
+            tavanPrice: 1.1,
+            stopLossPrice: 0.96,
+            stopLossPct: 4.0,
+            dailyChangePct: Number((m1 / 21).toFixed(2)),
+            distanceToTavanPct: 10,
+            rvol: 1.0,
+            rsi14: Math.min(82, Math.max(30, 50 + m1 * 1.4)),
+            breakoutScore: score,
+            signalLabel,
+            reasons: [
+              `1A Getiri: %${m1.toFixed(1)}`,
+              `3A: %${m3.toFixed(1)}`,
+              `1Y: %${y1.toFixed(1)}`,
+            ],
+            isLive: true,
+          };
+        });
+    }
+  } catch {
+    // fall back to curated TEFAS catalog
+  }
+
+  // Fallback TEFAS catalog
+  return TEFAS_POPULAR_FUNDS.map((f) => {
+    const score = Math.max(
+      0,
+      Math.min(100, Math.round(38 + f.baseMonthlyReturn * 2.4 + f.baseDailyReturn * 4))
+    );
+    const signalLabel =
+      score >= 72
+        ? 'TAVAN ADAYI (+%10)'
+        : score >= 55
+          ? 'GÜÇLÜ MOMENTUM'
+          : score >= 38
+            ? 'İZLEMEDE'
+            : 'ZAYIF';
+
+    return {
+      symbol: `TEFAS:${f.code}`,
+      code: f.code,
+      name: f.name,
+      type: 'FON',
+      sector: `TEFAS • ${f.category}`,
+      currentPrice: 1,
+      prevClose: 1,
+      tavanPrice: 1.1,
+      stopLossPrice: 0.96,
+      stopLossPct: 4.0,
+      dailyChangePct: f.baseDailyReturn,
+      distanceToTavanPct: 10,
+      rvol: 1.4,
+      rsi14: Math.min(78, 50 + f.baseMonthlyReturn * 1.5),
+      breakoutScore: score,
+      signalLabel,
+      reasons: [`1A Tahmini: +%${f.baseMonthlyReturn.toFixed(1)}`, f.category],
+      isLive: false,
+    };
+  });
 }

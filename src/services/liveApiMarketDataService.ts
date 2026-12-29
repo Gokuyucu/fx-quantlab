@@ -15,7 +15,10 @@ const isCorsFreeNative = (): boolean =>
 declare global {
   interface Window {
     electronMarketApi?: {
-      fetchJson: (url: string) => Promise<unknown>;
+      fetchJson: (
+        url: string,
+        options?: { method?: string; headers?: Record<string, string>; body?: string }
+      ) => Promise<unknown>;
       openTradingView?: (symbol: string) => Promise<void>;
       loadState?: () => Promise<unknown>;
       saveState?: (state: unknown) => Promise<boolean>;
