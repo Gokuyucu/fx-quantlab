@@ -17,6 +17,8 @@ declare global {
     electronMarketApi?: {
       fetchJson: (url: string) => Promise<unknown>;
       openTradingView?: (symbol: string) => Promise<void>;
+      loadState?: () => Promise<unknown>;
+      saveState?: (state: unknown) => Promise<boolean>;
     };
   }
 }

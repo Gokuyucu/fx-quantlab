@@ -1,5 +1,29 @@
 const { app, BrowserWindow, Menu, ipcMain } = require('electron');
+const fs = require('fs');
 const path = require('path');
+
+const getStatePath = () => path.join(app.getPath('userData'), 'fx-quantlab-state.json');
+
+ipcMain.handle('state:load', async () => {
+  try {
+    const file = getStatePath();
+    if (fs.existsSync(file)) {
+      return JSON.parse(fs.readFileSync(file, 'utf8'));
+    }
+  } catch {
+    // ignore read error
+  }
+  return null;
+});
+
+ipcMain.handle('state:save', async (_event, state) => {
+  try {
+    fs.writeFileSync(getStatePath(), JSON.stringify(state), 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 ipcMain.handle('market:fetch-json', async (_event, url) => {
   const controller = new AbortController();

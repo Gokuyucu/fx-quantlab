@@ -107,11 +107,56 @@ export function App() {
     macd: false,
   });
 
-  // Paper Trading Account State
+  // Paper Trading Account State (localStorage + Electron userData disk)
   const [persisted, setPersisted] = useState<PersistedState>(loadInitialState);
+  const [stateHydrated, setStateHydrated] = useState<boolean>(
+    () => !window.electronMarketApi?.loadState
+  );
+  const slTpReadyRef = useRef<boolean>(false);
+
+  // Startup grace period (3s) so initial stale/fallback ticks never falsely close restored positions
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      slTpReadyRef.current = true;
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Load persisted state from Electron userData on startup if available
+  useEffect(() => {
+    if (!window.electronMarketApi?.loadState) return;
+    window.electronMarketApi
+      .loadState()
+      .then((diskState) => {
+        if (diskState && typeof diskState === 'object' && 'balance' in diskState) {
+          setPersisted(diskState as PersistedState);
+        }
+      })
+      .finally(() => setStateHydrated(true));
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    if (!stateHydrated) return;
+    const serialized = JSON.stringify(persisted);
+    localStorage.setItem(STORAGE_KEY, serialized);
+    if (window.electronMarketApi?.saveState) {
+      void window.electronMarketApi.saveState(persisted);
+    }
+  }, [persisted, stateHydrated]);
+
+  useEffect(() => {
+    const flush = () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+      if (window.electronMarketApi?.saveState) {
+        void window.electronMarketApi.saveState(persisted);
+      }
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+    };
   }, [persisted]);
 
   // Risk Calculator Form State
@@ -195,7 +240,7 @@ export function App() {
 
   // Auto-check SL / TP triggers on open positions when ticks update
   useEffect(() => {
-    if (persisted.openPositions.length === 0) return;
+    if (!slTpReadyRef.current || persisted.openPositions.length === 0) return;
 
     const triggered: { pos: OpenPosition; exitPrice: number; reason: CloseReason }[] = [];
     for (const pos of persisted.openPositions) {
