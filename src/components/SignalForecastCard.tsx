@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Bell,
+  BellOff,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -15,11 +17,15 @@ import { PAIR_METADATA } from '../services/marketDataService';
 interface SignalForecastCardProps {
   forecast: OneHourForecast | null;
   onApplyToCalculator: (forecast: OneHourForecast) => void;
+  alertsEnabled: boolean;
+  onToggleAlerts: () => void;
 }
 
 export const SignalForecastCard: React.FC<SignalForecastCardProps> = ({
   forecast,
   onApplyToCalculator,
+  alertsEnabled,
+  onToggleAlerts,
 }) => {
   const [expanded, setExpanded] = useState(false);
 
@@ -72,7 +78,7 @@ export const SignalForecastCard: React.FC<SignalForecastCardProps> = ({
           </div>
         </div>
 
-        {/* Right: Apply to Risk Calculator & Details Toggle */}
+        {/* Right: Apply to Risk Calculator, Alert Toggle & Details */}
         <div className="flex items-center gap-2">
           {forecast.direction !== 'NEUTRAL' && (
             <button
@@ -84,6 +90,20 @@ export const SignalForecastCard: React.FC<SignalForecastCardProps> = ({
               Sinyali İşleme Aktar
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onToggleAlerts}
+            title="AL / SAT sinyali değiştiğinde sesli ve masaüstü bildirimi al"
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+              alertsEnabled
+                ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                : 'bg-[#0B0E14] border-[#1E293B] text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            {alertsEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{alertsEnabled ? 'Uyarı Açık' : 'Uyarı Kapalı'}</span>
+          </button>
 
           <button
             type="button"

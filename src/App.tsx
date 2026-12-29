@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomPanel } from './components/BottomPanel';
 import { ChartPanel } from './components/ChartPanel';
 import { Header } from './components/Header';
@@ -318,6 +318,78 @@ export function App() {
     [candles, selectedSymbol]
   );
 
+  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(true);
+  const [signalToast, setSignalToast] = useState<{
+    symbol: PairSymbol;
+    signal: string;
+    confidence: number;
+    direction: 'BUY' | 'SELL';
+  } | null>(null);
+  const lastAlertKeyRef = useRef<string>('');
+
+  const playSignalChime = useCallback((direction: 'BUY' | 'SELL') => {
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      const now = ctx.currentTime;
+      if (direction === 'BUY') {
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.12); // E5
+      } else {
+        osc.frequency.setValueAtTime(440, now); // A4
+        osc.frequency.setValueAtTime(349.23, now + 0.12); // F4
+      }
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    } catch {
+      // ignore audio autoplay restrictions
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!alertsEnabled || !oneHourForecast || oneHourForecast.direction === 'NEUTRAL') {
+      return;
+    }
+    const key = `${oneHourForecast.symbol}_${oneHourForecast.signal}`;
+    if (lastAlertKeyRef.current === key) return;
+    lastAlertKeyRef.current = key;
+
+    playSignalChime(oneHourForecast.direction);
+    setSignalToast({
+      symbol: oneHourForecast.symbol,
+      signal: oneHourForecast.signal,
+      confidence: oneHourForecast.confidencePercent,
+      direction: oneHourForecast.direction,
+    });
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(`FX QuantLab — ${oneHourForecast.symbol} ${oneHourForecast.signal}`, {
+        body: `1 Saatlik Öngörü: %${oneHourForecast.confidencePercent} olasılık (${oneHourForecast.targetTimeLabel} hedefi)`,
+      });
+    }
+
+    const t = window.setTimeout(() => setSignalToast(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [alertsEnabled, oneHourForecast, playSignalChime]);
+
+  const handleToggleAlerts = () => {
+    setAlertsEnabled((prev) => {
+      const next = !prev;
+      if (next && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        void Notification.requestPermission();
+      }
+      return next;
+    });
+  };
+
   const handleApplyForecast = (forecast: OneHourForecast) => {
     const meta = PAIR_METADATA[forecast.symbol];
     const tick = ticksBySymbol[forecast.symbol];
@@ -470,7 +542,30 @@ export function App() {
             <SignalForecastCard
               forecast={oneHourForecast}
               onApplyToCalculator={handleApplyForecast}
+              alertsEnabled={alertsEnabled}
+              onToggleAlerts={handleToggleAlerts}
             />
+
+            {signalToast && (
+              <div
+                className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md flex items-center gap-3 animate-bounce ${
+                  signalToast.direction === 'BUY'
+                    ? 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200'
+                    : 'bg-rose-950/90 border-rose-500/50 text-rose-200'
+                }`}
+              >
+                <span className="text-xs font-bold">
+                  {signalToast.symbol} — {signalToast.signal} (%{signalToast.confidence})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSignalToast(null)}
+                  className="text-[11px] opacity-70 hover:opacity-100 cursor-pointer"
+                >
+                  Kapat
+                </button>
+              </div>
+            )}
 
             <div className="flex-1 min-h-[360px]">
               <ChartPanel
