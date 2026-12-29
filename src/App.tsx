@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BistScannerPanel } from './components/BistScannerPanel';
 import { BottomPanel } from './components/BottomPanel';
 import { ChartPanel } from './components/ChartPanel';
 import { Header } from './components/Header';
@@ -76,7 +77,7 @@ function loadInitialState(): PersistedState {
 }
 
 export function App() {
-  const [activeView, setActiveView] = useState<'terminal' | 'backtest'>('terminal');
+  const [activeView, setActiveView] = useState<'terminal' | 'backtest' | 'bist'>('terminal');
   const [dataSource, setDataSource] = useState<'mock' | 'live'>('live');
   const [selectedSymbol, setSelectedSymbol] = useState<PairSymbol>('EUR/USD');
   const [timeframe, setTimeframe] = useState<Timeframe>('1H');
@@ -607,7 +608,7 @@ export function App() {
             />
           </div>
         </main>
-      ) : (
+      ) : activeView === 'backtest' ? (
         <StrategyBacktestPanel
           symbol={selectedSymbol}
           timeframe={timeframe}
@@ -619,6 +620,20 @@ export function App() {
           onViewOnChart={() => {
             setShowBacktestMarkers(true);
             setActiveView('terminal');
+          }}
+        />
+      ) : (
+        <BistScannerPanel
+          onOpenTradingViewSymbol={(tvSymbol) => {
+            if (window.electronMarketApi?.openTradingView) {
+              void window.electronMarketApi.openTradingView(tvSymbol);
+            } else {
+              window.open(
+                `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol)}`,
+                '_blank',
+                'noopener,noreferrer'
+              );
+            }
           }}
         />
       )}

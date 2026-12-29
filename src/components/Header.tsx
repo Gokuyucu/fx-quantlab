@@ -3,6 +3,7 @@ import {
   Activity,
   Cpu,
   ExternalLink,
+  Flame,
   FlaskConical,
   LayoutDashboard,
   RotateCcw,
@@ -11,8 +12,8 @@ import {
 } from 'lucide-react';
 
 interface HeaderProps {
-  activeView: 'terminal' | 'backtest';
-  onViewChange: (view: 'terminal' | 'backtest') => void;
+  activeView: 'terminal' | 'backtest' | 'bist';
+  onViewChange: (view: 'terminal' | 'backtest' | 'bist') => void;
   dataSource: 'mock' | 'live';
   onToggleDataSource: () => void;
   onOpenTradingView: () => void;
@@ -86,6 +87,17 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <FlaskConical className="w-3.5 h-3.5" />
             Strateji & Backtest
+          </button>
+          <button
+            onClick={() => onViewChange('bist')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+              activeView === 'bist'
+                ? 'bg-[#1E293B] text-amber-300'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Flame className="w-3.5 h-3.5 text-amber-400" />
+            BIST %10 Tarayıcı
           </button>
         </nav>
       </div>

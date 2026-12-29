@@ -28,7 +28,7 @@ ipcMain.handle('app:open-tradingview', (_event, symbol) => {
     'GBP/USD': 'FX:GBPUSD',
     'XAU/USD': 'OANDA:XAUUSD',
   };
-  const tvSymbol = tvSymbolMap[symbol] || 'FX:EURUSD';
+  const tvSymbol = symbol.includes(':') ? symbol : (tvSymbolMap[symbol] || 'FX:EURUSD');
   const targetUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tvSymbol)}`;
 
   if (tvWindow && !tvWindow.isDestroyed()) {
