@@ -9,6 +9,7 @@ interface BottomPanelProps {
   journal: JournalEntry[];
   ticksBySymbol: Record<PairSymbol, PriceTick | null>;
   onClosePosition: (positionId: string) => void;
+  onUpdatePositionRisk: (positionId: string, stopLoss: number, takeProfit: number) => void;
   onUpdateNote: (entryId: string, note: string) => void;
 }
 
@@ -17,11 +18,15 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
   journal,
   ticksBySymbol,
   onClosePosition,
+  onUpdatePositionRisk,
   onUpdateNote,
 }) => {
   const [activeTab, setActiveTab] = useState<'positions' | 'journal'>('positions');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftNote, setDraftNote] = useState('');
+  const [editingPosId, setEditingPosId] = useState<string | null>(null);
+  const [draftSl, setDraftSl] = useState('');
+  const [draftTp, setDraftTp] = useState('');
 
   const startEdit = (entry: JournalEntry) => {
     setEditingId(entry.id);
@@ -136,11 +141,63 @@ export const BottomPanel: React.FC<BottomPanelProps> = ({
                         {currentPrice.toFixed(meta.decimals)}
                       </td>
                       <td className="px-3.5 py-2 text-slate-400">
-                        <span className="text-rose-400">{pos.stopLoss.toFixed(meta.decimals)}</span>
-                        {' / '}
-                        <span className="text-emerald-400">
-                          {pos.takeProfit > 0 ? pos.takeProfit.toFixed(meta.decimals) : '—'}
-                        </span>
+                        {editingPosId === pos.id ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              step="any"
+                              value={draftSl}
+                              onChange={(e) => setDraftSl(e.target.value)}
+                              className="w-20 bg-[#0B0E14] border border-rose-500 rounded px-1.5 py-0.5 text-[11px] text-rose-300 outline-none"
+                              title="Yeni Stop-Loss"
+                            />
+                            <span>/</span>
+                            <input
+                              type="number"
+                              step="any"
+                              value={draftTp}
+                              onChange={(e) => setDraftTp(e.target.value)}
+                              className="w-20 bg-[#0B0E14] border border-emerald-500 rounded px-1.5 py-0.5 text-[11px] text-emerald-300 outline-none"
+                              title="Yeni Take-Profit"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const sl = Number(draftSl);
+                                const tp = Number(draftTp);
+                                if (sl > 0) {
+                                  onUpdatePositionRisk(pos.id, sl, tp > 0 ? tp : 0);
+                                }
+                                setEditingPosId(null);
+                              }}
+                              className="p-1 rounded bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 cursor-pointer"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPosId(pos.id);
+                              setDraftSl(pos.stopLoss.toFixed(meta.decimals));
+                              setDraftTp(
+                                pos.takeProfit > 0 ? pos.takeProfit.toFixed(meta.decimals) : ''
+                              );
+                            }}
+                            title="Stop-Loss / Take-Profit düzenle"
+                            className="inline-flex items-center gap-1 hover:underline cursor-pointer"
+                          >
+                            <span className="text-rose-400">
+                              {pos.stopLoss.toFixed(meta.decimals)}
+                            </span>
+                            <span>/</span>
+                            <span className="text-emerald-400">
+                              {pos.takeProfit > 0 ? pos.takeProfit.toFixed(meta.decimals) : '—'}
+                            </span>
+                            <Edit3 className="w-2.5 h-2.5 text-slate-500 ml-0.5" />
+                          </button>
+                        )}
                       </td>
                       <td className="px-3.5 py-2 text-slate-300">
                         1:{pos.riskRewardRatio.toFixed(1)}

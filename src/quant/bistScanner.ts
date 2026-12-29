@@ -16,6 +16,8 @@ export interface BistScanResult {
   currentPrice: number;
   prevClose: number;
   tavanPrice: number;
+  stopLossPrice: number;
+  stopLossPct: number;
   dailyChangePct: number;
   distanceToTavanPct: number;
   rvol: number;
@@ -121,6 +123,13 @@ export function evaluateBistBreakout(data: BistFetchedSeries): BistScanResult {
     reasons.push('Yatay / zayıf hacimli seyir');
   }
 
+  // Stop-Loss calculation: max(2.2% below price, 1.5x recent hourly range) clamped between 2% and 5.5%
+  const avgRange =
+    dayBars.reduce((acc, c) => acc + (c.high - c.low), 0) / Math.max(1, dayBars.length);
+  const rawSlPct = currentPrice > 0 ? ((avgRange * 1.8) / currentPrice) * 100 : 3.2;
+  const stopLossPct = Number(Math.max(2.0, Math.min(5.5, rawSlPct)).toFixed(2));
+  const stopLossPrice = Number((currentPrice * (1 - stopLossPct / 100)).toFixed(2));
+
   return {
     symbol: instrument.symbol,
     code: instrument.code,
@@ -130,6 +139,8 @@ export function evaluateBistBreakout(data: BistFetchedSeries): BistScanResult {
     currentPrice,
     prevClose,
     tavanPrice,
+    stopLossPrice,
+    stopLossPct,
     dailyChangePct,
     distanceToTavanPct,
     rvol,

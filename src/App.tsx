@@ -479,6 +479,19 @@ export function App() {
     }));
   };
 
+  const handleUpdatePositionRisk = (positionId: string, newSl: number, newTp: number) => {
+    setPersisted((prev) => ({
+      ...prev,
+      openPositions: prev.openPositions.map((p) => {
+        if (p.id !== positionId) return p;
+        const slDist = Math.abs(p.entryPrice - newSl);
+        const tpDist = newTp > 0 ? Math.abs(newTp - p.entryPrice) : 0;
+        const rr = slDist > 0 && tpDist > 0 ? tpDist / slDist : p.riskRewardRatio;
+        return { ...p, stopLoss: newSl, takeProfit: newTp, riskRewardRatio: rr };
+      }),
+    }));
+  };
+
   const handleResetAccount = () => {
     setPersisted({
       balance: INITIAL_BALANCE,
@@ -596,6 +609,9 @@ export function App() {
                 backtestTrades={backtestResult?.trades}
                 showBacktestMarkers={showBacktestMarkers}
                 onToggleBacktestMarkers={() => setShowBacktestMarkers((s) => !s)}
+                entryPrice={Number(entryPrice) || undefined}
+                stopLoss={Number(stopLoss) || undefined}
+                takeProfit={Number(takeProfit) || undefined}
               />
             </div>
 
@@ -604,6 +620,7 @@ export function App() {
               journal={persisted.journal}
               ticksBySymbol={ticksBySymbol}
               onClosePosition={handleClosePosition}
+              onUpdatePositionRisk={handleUpdatePositionRisk}
               onUpdateNote={handleUpdateNote}
             />
           </div>

@@ -261,6 +261,7 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                 <th className="px-3.5 py-2.5 font-medium">Fiyat (₺)</th>
                 <th className="px-3.5 py-2.5 font-medium">Günlük %</th>
                 <th className="px-3.5 py-2.5 font-medium">Tavan (+%10 ₺)</th>
+                <th className="px-3.5 py-2.5 font-medium text-rose-400">Stop-Loss (₺)</th>
                 <th className="px-3.5 py-2.5 font-medium">Hacim (RVOL)</th>
                 <th className="px-3.5 py-2.5 font-medium">RSI (14)</th>
                 <th className="px-3.5 py-2.5 font-medium">+%10 Potansiyel</th>
@@ -315,6 +316,15 @@ export const BistScannerPanel: React.FC<BistScannerPanelProps> = ({
                       <span className="text-slate-200 block">₺{item.tavanPrice.toFixed(2)}</span>
                       <span className="text-[10px] text-slate-500">
                         Kalan: %{item.distanceToTavanPct.toFixed(1)}
+                      </span>
+                    </td>
+
+                    <td className="px-3.5 py-2.5">
+                      <span className="text-rose-400 font-semibold block">
+                        ₺{item.stopLossPrice.toFixed(2)}
+                      </span>
+                      <span className="text-[10px] text-slate-500">
+                        -%{item.stopLossPct.toFixed(1)}
                       </span>
                     </td>
 

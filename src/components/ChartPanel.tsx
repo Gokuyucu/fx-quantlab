@@ -35,6 +35,9 @@ interface ChartPanelProps {
   backtestTrades?: BacktestTrade[];
   showBacktestMarkers?: boolean;
   onToggleBacktestMarkers?: () => void;
+  entryPrice?: number;
+  stopLoss?: number;
+  takeProfit?: number;
 }
 
 const TIMEFRAMES: Timeframe[] = ['15m', '1H', '4H', '1D'];
@@ -50,6 +53,9 @@ export const ChartPanel: React.FC<ChartPanelProps> = ({
   backtestTrades = [],
   showBacktestMarkers = false,
   onToggleBacktestMarkers,
+  entryPrice,
+  stopLoss,
+  takeProfit,
 }) => {
   const meta = PAIR_METADATA[symbol];
   const mainContainerRef = useRef<HTMLDivElement>(null);
@@ -61,6 +67,9 @@ export const ChartPanel: React.FC<ChartPanelProps> = ({
   const macdChartRef = useRef<IChartApi | null>(null);
 
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const entryLineRef = useRef<ReturnType<ISeriesApi<'Candlestick'>['createPriceLine']> | null>(null);
+  const slLineRef = useRef<ReturnType<ISeriesApi<'Candlestick'>['createPriceLine']> | null>(null);
+  const tpLineRef = useRef<ReturnType<ISeriesApi<'Candlestick'>['createPriceLine']> | null>(null);
   const ema20SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const ema50SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
   const ema200SeriesRef = useRef<ISeriesApi<'Line'> | null>(null);
@@ -233,6 +242,56 @@ export const ChartPanel: React.FC<ChartPanelProps> = ({
     markers.sort((a, b) => Number(a.time) - Number(b.time));
     markersPluginRef.current.setMarkers(markers);
   }, [backtestTrades, showBacktestMarkers]);
+
+  // Draw Entry, Stop-Loss, and Take-Profit Price Lines on Main Chart
+  useEffect(() => {
+    const series = candleSeriesRef.current;
+    if (!series) return;
+
+    if (entryLineRef.current) {
+      series.removePriceLine(entryLineRef.current);
+      entryLineRef.current = null;
+    }
+    if (slLineRef.current) {
+      series.removePriceLine(slLineRef.current);
+      slLineRef.current = null;
+    }
+    if (tpLineRef.current) {
+      series.removePriceLine(tpLineRef.current);
+      tpLineRef.current = null;
+    }
+
+    if (entryPrice && entryPrice > 0) {
+      entryLineRef.current = series.createPriceLine({
+        price: entryPrice,
+        color: '#3B82F6',
+        lineWidth: 1,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: 'Giriş',
+      });
+    }
+    if (stopLoss && stopLoss > 0) {
+      slLineRef.current = series.createPriceLine({
+        price: stopLoss,
+        color: '#F6465D',
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: 'Stop-Loss',
+      });
+    }
+    if (takeProfit && takeProfit > 0) {
+      tpLineRef.current = series.createPriceLine({
+        price: takeProfit,
+        color: '#00C087',
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: 'Take-Profit',
+      });
+    }
+  }, [entryPrice, stopLoss, takeProfit, meta.decimals, meta.pipSize]);
 
   // Initialize & Sync RSI Chart
   useEffect(() => {
